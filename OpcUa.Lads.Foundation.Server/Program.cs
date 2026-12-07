@@ -9,6 +9,7 @@ using Microsoft.Extensions.Hosting;
 using Opc.Ua.Machinery.Server;
 using Opc.Ua.Server.Hosting;
 using OpcUa.Lads.Foundation.Server;
+using OpcUa.Lads.Foundation.Server.Steps;
 using Serilog;
 using Serilog.Events;
 
@@ -39,7 +40,7 @@ const string uri = "LADS-SampleServer";
 const int port = 26543;
 var endpointUrl = $"opc.tcp://{Dns.GetHostName()}:{port}";
 
-builder.Services
+var server = builder.Services
     .AddOpcUa()
     .AddServer(options =>
     {
@@ -76,6 +77,18 @@ builder.Services
 
         Log.Information("CTRL+C to stop");
     });
+
+//---------------------------------------------------------------
+// Step 13: serve tag-variable aliases
+//---------------------------------------------------------------
+// The server answers alias lookups from an alias store, and shows its aliases as nodes under
+// Aliases/TagVariables. Step 13 (see Steps/Step13Aliases.cs) fills the store.
+if (Workshop.Step >= 13)
+{
+    server
+        .AddAliasNameStore(Step13Aliases.TagVariables)
+        .ConfigureAliasNames(options => options.MaterializeAliasNodes = true);
+}
 
 // start the server and run until CTRL+C
 await builder.Build().RunAsync();
