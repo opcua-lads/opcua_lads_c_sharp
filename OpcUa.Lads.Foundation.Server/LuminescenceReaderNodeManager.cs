@@ -85,8 +85,14 @@ public partial class LuminescenceReaderNodeManager : INodeManagerReadinessNotifi
         yield return new Step04UpdateValues(device);
         yield return new Step05HandleWrites(device);
         yield return new Step06History(this);
-        var stateMachine = new Step07StateMachine(this, device);
+        var stateMachine = new Step07StateMachine(device);
         yield return stateMachine;
         yield return new Step08Events(this, device, stateMachine);
+        var programs = new Step09Programs(this, stateMachine);
+        yield return programs;
+        yield return new Step10Cover(this);
+        yield return new Step11WastePump(this, device);
+        yield return new Step12DeviceHelper(this, programs);
+        yield return new Step13Aliases(this);
     }
 }

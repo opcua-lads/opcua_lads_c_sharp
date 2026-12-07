@@ -32,6 +32,14 @@ dotnet run --project OpcUa.Lads.Foundation.Server -- --step 1
 
 Steps 0 and 1 are in `Program.cs`. Each later step is a class in [`Steps`](OpcUa.Lads.Foundation.Server/Steps), such as `Step04UpdateValues`. The steps share a simulated device, [`LuminescenceReaderSimulation`](OpcUa.Lads.Foundation.Server/LuminescenceReaderSimulation.cs), which holds the workshop's internal variables (target and current temperature, whether the controller is on), and [`LuminescenceReaderNodeManager`](OpcUa.Lads.Foundation.Server/LuminescenceReaderNodeManager.cs) runs them in order. Steps that attach code to the device (value updates, write and method handlers, history, events) register it while the server builds its address space, through the typed builder the source generator creates from the nodeset. Everything else runs in workshop order once the server is ready.
 
+The [`Helpers`](OpcUa.Lads.Foundation.Server/Helpers) folder holds what several steps share, like the workshop's `lads-utils.ts`: `LadsStateMachine` keeps and publishes the current state of a LADS or Machinery state machine (the C# counterpart of `promoteToFiniteStateMachine`), and `EventPublisher` raises events with a message on a node.
+
+Where the C# server differs from the workshop:
+
+- The LuminescenceReader nodeset has no `SupportedPropertiesSet` (step 9), and no `Lock` and `Unlock` methods on the cover (step 10), so these parts of the workshop are left out.
+- Step 12 initializes the device health, but nothing changes it, so the workshop's reaction to a failing device is left out.
+- Step 13 registers the TagVariables alias store in `Program.cs`. Adding aliases at runtime needs the `AddAliasesToCategory` capability, so clients see that method on TagVariables too (only security administrators on an encrypted connection can call it).
+
 | Step | Topic | Status |
 | --- | --- | --- |
 | 0 | Adjust the OPC UA stack's log level | Done |
@@ -43,11 +51,11 @@ Steps 0 and 1 are in `Program.cs`. Each later step is a class in [`Steps`](OpcUa
 | 6 | Value history (temperature) | Done |
 | 7 | State machines and their methods (temperature controller) | Done |
 | 8 | Events on state and value changes | Done |
-| 9 | Run programs and create results | Planned |
-| 10 | Cover state machine | Planned |
-| 11 | Waste pump (two-state control function) | Planned |
-| 12 | Device-level state machines and event propagation | Planned |
-| 13 | Tag-variable aliases | Planned |
+| 9 | Run programs and create results | Done |
+| 10 | Cover state machine | Done |
+| 11 | Waste pump (two-state control function) | Done |
+| 12 | Device-level state machines and event propagation | Done |
+| 13 | Tag-variable aliases | Done |
 
 ## Disclaimer
 

@@ -31,6 +31,7 @@ public sealed class LuminescenceReaderSimulation
     private double _minimumTargetTemperature = double.NegativeInfinity;
     private double _maximumTargetTemperature = double.PositiveInfinity;
     private bool _temperatureControllerIsOn = true;
+    private bool _wastePumpIsOn;
 
     /// <summary>
     /// Raised when the target temperature has changed, with the new value. It is raised inside
@@ -70,6 +71,34 @@ public sealed class LuminescenceReaderSimulation
             {
                 _temperatureControllerIsOn = value;
             }
+        }
+    }
+
+    /// <summary>
+    /// Whether the waste pump is on
+    /// </summary>
+    public bool WastePumpIsOn
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _wastePumpIsOn;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Turns the waste pump on or off.
+    /// </summary>
+    /// <returns>Whether the pump has changed its state.</returns>
+    public bool SwitchWastePump(bool isOn)
+    {
+        lock (_lock)
+        {
+            var changed = _wastePumpIsOn != isOn;
+            _wastePumpIsOn = isOn;
+            return changed;
         }
     }
 
