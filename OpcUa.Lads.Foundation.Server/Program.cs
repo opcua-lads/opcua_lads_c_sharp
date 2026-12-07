@@ -37,7 +37,7 @@ builder.Services.AddSerilog(logger => logger
 // LuminescenceReader nodeset is compiled into LuminescenceReaderNodeManager at build time.
 const string uri = "LADS-SampleServer";
 const int port = 26543;
-string endpointUrl = $"opc.tcp://{Dns.GetHostName()}:{port}";
+var endpointUrl = $"opc.tcp://{Dns.GetHostName()}:{port}";
 
 builder.Services
     .AddOpcUa()
@@ -64,27 +64,18 @@ builder.Services
     .AddLadsToMachinery()
     // ... and the LuminescenceReader device
     .AddNodeManager<LuminescenceReaderNodeManagerFactory>()
-    .AddStartupTask((_, _, _) =>
+    .AddStartupTask(async (_, server, cancellationToken) =>
     {
         Log.Information("Step 1: server is ready on {Endpoint}", endpointUrl);
+        
+        // the next steps work with the LuminescenceReader device (see LuminescenceReaderNodeManager)
+        foreach (var nodeManager in server.FindNodeManagers<LuminescenceReaderNodeManager>())
+        {
+            await nodeManager.OnServerStartedAsync(cancellationToken);
+        }
+
         Log.Information("CTRL+C to stop");
-        return ValueTask.CompletedTask;
     });
 
 // start the server and run until CTRL+C
 await builder.Build().RunAsync();
-
-namespace OpcUa.Lads.Foundation.Server
-{
-    /// <summary>
-    /// Selects how many workshop steps the server runs.
-    /// </summary>
-    public static class Workshop
-    {
-        /// <summary>The highest step this server implements.</summary>
-        public const int LatestStep = 1;
-
-        /// <summary>The step to stop at, like <c>workshopStep</c> in lads-server.ts.</summary>
-        public static int Step { get; set; } = LatestStep;
-    }
-}

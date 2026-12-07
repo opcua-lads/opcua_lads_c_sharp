@@ -30,14 +30,16 @@ dotnet run --project OpcUa.Lads.Foundation.Server -- --step 1
 
 ## Workshop steps
 
+Steps 0 and 1 are in `Program.cs`. The other steps work with the LuminescenceReader device and each has its own file, `LuminescenceReaderNodeManager.StepNN.*.cs`, as a part of [`LuminescenceReaderNodeManager`](OpcUa.Lads.Foundation.Server/LuminescenceReaderNodeManager.cs) (IDEs show these files nested under it). Steps that attach code to the device (value updates, write and method handlers) register it while the server builds its address space, through the typed builder the source generator creates from the nodeset. Everything else runs in workshop order once the server is ready.
+
 | Step | Topic | Status |
 | --- | --- | --- |
 | 0 | Adjust the OPC UA stack's log level | Done |
 | 1 | Load the nodesets and start the server | Done |
-| 2 | Find the devices in the DI `DeviceSet` | Planned |
-| 3 | Access the device as a LuminescenceReader | Planned |
-| 4 | Update variables from the device (temperature, luminescence) | Planned |
-| 5 | React to variable writes (target temperature, with range check) | Planned |
+| 2 | Find the devices in the DI `DeviceSet` | Done |
+| 3 | Access the device as a LuminescenceReader | Done |
+| 4 | Update variables from the device (temperature, luminescence) | Done |
+| 5 | React to variable writes (target temperature, with range check) | Done |
 | 6 | Value history | Planned |
 | 7 | State machines and their methods | Planned |
 | 8 | Events on state and value changes | Planned |
