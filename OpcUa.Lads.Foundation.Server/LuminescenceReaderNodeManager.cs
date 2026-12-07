@@ -13,10 +13,51 @@ namespace OpcUa.Lads.Foundation.Server;
 /// with. The LADS, Machinery, AMB and DI types the device uses come from the LADS package
 /// (see <c>AddLadsToMachinery</c> in Program.cs).
 ///
-/// The workshop steps that bind the device to application code (step 2 onward) go into
-/// the <c>Configure</c> partial methods of this class.
+/// Each workshop step is in its own file, <c>LuminescenceReaderNodeManager.StepNN.*.cs</c>,
+/// next to this one (IDEs show them nested under it). The workshop runs all
+/// steps after the server has started. Here they run in two phases:
+/// <list type="bullet">
+/// <item><see cref="Configure(ILuminescenceReaderNodeManagerBuilder)"/> runs while the server
+/// builds its address space. Steps that attach application code to nodes (value updates,
+/// write handlers, method handlers) register it here, through the typed builder the
+/// generator creates from the nodeset.</item>
+/// <item><see cref="OnServerStartedAsync"/> runs once the server is ready. It walks through the
+/// steps in workshop order: it explores the address space (steps 2 and 3) and starts the
+/// behavior the earlier phase prepared.</item>
+/// </list>
 /// </remarks>
 [NodeManager(NamespaceUri = "http://spectaris.de/LuminescenceReader/")]
 public partial class LuminescenceReaderNodeManager
 {
+    partial void Configure(ILuminescenceReaderNodeManagerBuilder builder)
+    {
+        if (Workshop.Step < 4) return;
+        ConfigureStep04(builder);
+
+        if (Workshop.Step < 5) return;
+        ConfigureStep05(builder);
+    }
+
+    /// <summary>
+    /// Runs the workshop steps once the server is ready.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the startup.</param>
+    public async Task OnServerStartedAsync(CancellationToken cancellationToken)
+    {
+        // stop here if we only want to show step 1
+        if (Workshop.Step < 2) return;
+        var devices = await RunStep02Async(cancellationToken);
+
+        // stop here if we only want to show step 2
+        if (Workshop.Step < 3) return;
+        RunStep03(devices);
+
+        // stop here if we only want to show step 3
+        if (Workshop.Step < 4) return;
+        RunStep04();
+
+        // stop here if we only want to show step 4
+        if (Workshop.Step < 5) return;
+        RunStep05();
+    }
 }

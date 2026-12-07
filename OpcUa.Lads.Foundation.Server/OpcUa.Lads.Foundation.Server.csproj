@@ -30,4 +30,9 @@
     </AdditionalFiles>
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Show the workshop step files (parts of the node manager) nested under the node manager in IDEs. -->
+    <Compile Update="LuminescenceReaderNodeManager.*.cs" DependentUpon="LuminescenceReaderNodeManager.cs" />
+  </ItemGroup>
+
 </Project>
