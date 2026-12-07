@@ -59,6 +59,8 @@ internal sealed class Step08Events(LuminescenceReaderNodeManager nodeManager,
             RaiseEvent($"{_temperatureControllerName} value changed to \"{value}\".");
             Log.Information("Step 8: raised value-changed event");
         };
+
+        Log.Information("Step 8: raising events on temperature controller state and value changes");
     }
 
     private void RaiseEvent(string message)
@@ -72,11 +74,28 @@ internal sealed class Step08Events(LuminescenceReaderNodeManager nodeManager,
     private async IAsyncEnumerable<BaseEventState> CreateEventsAsync(AnalogControlFunctionState notifier,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        await foreach (var message in _events.Reader.ReadAllAsync(cancellationToken))
+        while (await WaitForMessagesAsync(cancellationToken))
         {
-            var baseEvent = new BaseEventState(notifier);
-            baseEvent.Message = PropertyState<LocalizedText>.With<VariantBuilder>(baseEvent, new LocalizedText(message));
-            yield return baseEvent;
+            while (_events.Reader.TryRead(out var message))
+            {
+                var baseEvent = new BaseEventState(notifier);
+                baseEvent.Message = PropertyState<LocalizedText>.With<VariantBuilder>(baseEvent, new LocalizedText(message));
+                yield return baseEvent;
+            }
+        }
+    }
+
+    // Waits for the next messages. Returns false when the server stops the events (at shutdown):
+    // the channel reports this by throwing, which ends the events normally here.
+    private async Task<bool> WaitForMessagesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _events.Reader.WaitToReadAsync(cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
         }
     }
 }
