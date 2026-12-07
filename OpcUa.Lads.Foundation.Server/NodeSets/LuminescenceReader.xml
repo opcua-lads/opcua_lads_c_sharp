@@ -2528,14 +2528,6 @@
             <Reference ReferenceType="HasTypeDefinition">ns=1;i=1005</Reference>
         </References>
     </UAObject>
-    <UAObject NodeId="ns=5;i=5077" BrowseName="4:Operational" ParentNodeId="ns=5;i=5061">
-        <DisplayName>Operational</DisplayName>
-        <Description>Used to organize parameters for operation of this function.</Description>
-        <References>
-            <Reference ReferenceType="HasComponent" IsForward="false">ns=5;i=5061</Reference>
-            <Reference ReferenceType="HasTypeDefinition">ns=1;i=1005</Reference>
-        </References>
-    </UAObject>
     <UAVariable DataType="EUInformation" NodeId="ns=5;i=6211" BrowseName="EngineeringUnits" ParentNodeId="ns=5;i=6162">
         <DisplayName>EngineeringUnits</DisplayName>
         <References>
@@ -4046,18 +4038,10 @@
             <Reference ReferenceType="HasTypeDefinition">ns=4;i=1044</Reference>
         </References>
     </UAObject>
-    <UAObject NodeId="ns=5;i=5074" BrowseName="4:Operational" ParentNodeId="ns=5;i=5072">
-        <DisplayName>Operational</DisplayName>
-        <References>
-            <Reference ReferenceType="HasComponent" IsForward="false">ns=5;i=5072</Reference>
-            <Reference ReferenceType="HasTypeDefinition">ns=1;i=1005</Reference>
-        </References>
-    </UAObject>
     <UAVariable DataType="Double" NodeId="ns=5;i=6254" BrowseName="4:TotalizedValue" ParentNodeId="ns=5;i=5072">
         <DisplayName>TotalizedValue</DisplayName>
         <References>
             <Reference ReferenceType="HasComponent" IsForward="false">ns=5;i=5072</Reference>
-            <Reference ReferenceType="Organizes" IsForward="false">ns=5;i=5074</Reference>
             <Reference ReferenceType="HasTypeDefinition">i=17570</Reference>
         </References>
     </UAVariable>
