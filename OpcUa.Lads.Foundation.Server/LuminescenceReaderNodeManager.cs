@@ -1,4 +1,6 @@
+using Opc.Ua.Server;
 using Opc.Ua.Server.Fluent;
+using OpcUa.Lads.Foundation.Server.Steps;
 
 namespace OpcUa.Lads.Foundation.Server;
 
@@ -13,29 +15,33 @@ namespace OpcUa.Lads.Foundation.Server;
 /// with. The LADS, Machinery, AMB and DI types the device uses come from the LADS package
 /// (see <c>AddLadsToMachinery</c> in Program.cs).
 ///
-/// Each workshop step is in its own file, <c>LuminescenceReaderNodeManager.StepNN.*.cs</c>,
-/// next to this one (IDEs show them nested under it). The workshop runs all
-/// steps after the server has started. Here they run in two phases:
-/// <list type="bullet">
-/// <item><see cref="Configure(ILuminescenceReaderNodeManagerBuilder)"/> runs while the server
-/// builds its address space. Steps that attach application code to nodes (value updates,
-/// write handlers, method handlers) register it here, through the typed builder the
-/// generator creates from the nodeset.</item>
-/// <item><see cref="OnServerStartedAsync"/> runs once the server is ready. It walks through the
-/// steps in workshop order: it explores the address space (steps 2 and 3) and starts the
-/// behavior the earlier phase prepared.</item>
-/// </list>
+/// Each workshop step from step 2 on is a class in the <c>Steps</c> folder (see
+/// <see cref="IWorkshopStep"/>). This class creates them, up to the selected
+/// <see cref="Workshop.Step"/>, and runs them in workshop order.
 /// </remarks>
 [NodeManager(NamespaceUri = "http://spectaris.de/LuminescenceReader/")]
-public partial class LuminescenceReaderNodeManager
+public partial class LuminescenceReaderNodeManager : INodeManagerReadinessNotification
 {
+    private IReadOnlyList<IWorkshopStep> _steps = [];
+
     partial void Configure(ILuminescenceReaderNodeManagerBuilder builder)
     {
-        if (Workshop.Step < 4) return;
-        ConfigureStep04(builder);
+        // "stop here if we only want to show step N": only keep the steps up to the selected one
+        _steps = CreateSteps().TakeWhile(step => step.Number <= Workshop.Step).ToList();
 
-        if (Workshop.Step < 5) return;
-        ConfigureStep05(builder);
+        foreach (var step in _steps)
+        {
+            step.Configure(builder);
+        }
+    }
+
+    /// <summary>
+    /// Completes the registrations that need the running server (history and events, see
+    /// steps 6 and 8), before the startup steps run.
+    /// </summary>
+    ValueTask INodeManagerReadinessNotification.OnServerReadyAsync(CancellationToken cancellationToken)
+    {
+        return CompletePublishedConfigurationAsync(cancellationToken);
     }
 
     /// <summary>
@@ -44,20 +50,43 @@ public partial class LuminescenceReaderNodeManager
     /// <param name="cancellationToken">Cancels the startup.</param>
     public async Task OnServerStartedAsync(CancellationToken cancellationToken)
     {
-        // stop here if we only want to show step 1
-        if (Workshop.Step < 2) return;
-        var devices = await RunStep02Async(cancellationToken);
+        foreach (var step in _steps)
+        {
+            await step.RunAsync(cancellationToken);
+        }
+    }
 
-        // stop here if we only want to show step 2
-        if (Workshop.Step < 3) return;
-        RunStep03(devices);
+    /// <summary>
+    /// Runs <paramref name="configure"/> once the server is ready, for registrations that need
+    /// the running server (history in step 6, events in step 8).
+    /// </summary>
+    /// <param name="builder">The builder passed to <see cref="IWorkshopStep.Configure"/>.</param>
+    /// <param name="configure">Attaches code to nodes, through a builder for the running server.</param>
+    internal void ConfigureWhenServerIsReady(
+        ILuminescenceReaderNodeManagerBuilder builder,
+        Action<ILuminescenceReaderNodeManagerBuilder> configure)
+    {
+        DeferPublishedAuthoringUntilReady(builder, (published, _) =>
+        {
+            configure(new LuminescenceReaderNodeManagerTypedBuilder(published));
+            return default;
+        });
+    }
 
-        // stop here if we only want to show step 3
-        if (Workshop.Step < 4) return;
-        RunStep04();
+    // the workshop steps, in order, with what each one needs from the earlier ones
+    private IEnumerable<IWorkshopStep> CreateSteps()
+    {
+        // the simulated device the steps connect to OPC UA (the workshop's internal variables)
+        var device = new LuminescenceReaderSimulation();
 
-        // stop here if we only want to show step 4
-        if (Workshop.Step < 5) return;
-        RunStep05();
+        var findDevices = new Step02FindDevices(this);
+        yield return findDevices;
+        yield return new Step03AccessDevice(this, findDevices);
+        yield return new Step04UpdateValues(device);
+        yield return new Step05HandleWrites(device);
+        yield return new Step06History(this);
+        var stateMachine = new Step07StateMachine(this, device);
+        yield return stateMachine;
+        yield return new Step08Events(this, device, stateMachine);
     }
 }
