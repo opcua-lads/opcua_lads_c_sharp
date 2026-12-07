@@ -3,13 +3,14 @@ using Opc.Ua.Server.Fluent;
 using Serilog;
 using LadsObjectIds = Opc.Ua.LADS.ObjectIds;
 
-namespace OpcUa.Lads.Foundation.Server;
+namespace OpcUa.Lads.Foundation.Server.Steps;
 
-public partial class LuminescenceReaderNodeManager
+//---------------------------------------------------------------
+// Step 7: utilize OPC UA state-machines and its methods
+//---------------------------------------------------------------
+internal sealed class Step07StateMachine(LuminescenceReaderNodeManager nodeManager, LuminescenceReaderSimulation device)
+    : IWorkshopStep
 {
-    //---------------------------------------------------------------
-    // Step 7: utilize OPC UA state-machines and its methods
-    //---------------------------------------------------------------
     // The states of the LADS FunctionalStateMachineType used by the temperature controller:
     // the name shown in CurrentState and the state node it refers to.
     private sealed record FunctionalState(string Name, ExpandedNodeId Id);
@@ -21,16 +22,22 @@ public partial class LuminescenceReaderNodeManager
     // how long the temperature controller stays in the Stopping state
     private static readonly TimeSpan StoppingDuration = TimeSpan.FromSeconds(1);
 
-    private FunctionalState _temperatureControllerState = Stopped;
+    // the method handlers run on several threads at the same time, so a lock guards the state
+    private readonly Lock _stateLock = new();
+    private FunctionalState _state = Stopped;
 
     // handles to publish the current state (its name and the id of the state node)
     private IValueUpdater<LocalizedText>? _currentStateName;
     private IValueUpdater<NodeId>? _currentStateId;
 
-    // raised when the state machine has changed its state, with the name of the new state
-    private event Action<string>? TemperatureControllerStateChanged;
+    public int Number => 7;
 
-    private void ConfigureStep07(ILuminescenceReaderNodeManagerBuilder builder)
+    /// <summary>
+    /// Raised when the state machine has changed its state, with the name of the new state.
+    /// </summary>
+    public event Action<string>? StateChanged;
+
+    public void Configure(ILuminescenceReaderNodeManagerBuilder builder)
     {
         var controlFunctionState = builder.LuminescenceReaderDevice.FunctionalUnitSet.LuminescenceReaderUnit
             .FunctionSet.TemperatureController.ControlFunctionState;
@@ -43,24 +50,21 @@ public partial class LuminescenceReaderNodeManager
         controlFunctionState.CurrentState.Variable<NodeId>(new QualifiedName("Id")).Bind(out _currentStateId);
 
         // second step: bind functions for starting and stopping to OPC UA methods
-        controlFunctionState.Start.OnCall(() => StartTemperatureController());
-        controlFunctionState.StartWithTargetValue.OnCall(targetValue => StartTemperatureController(targetValue));
-        controlFunctionState.Stop.OnCall(StopTemperatureController);
+        controlFunctionState.Start.OnCall(() => Start());
+        controlFunctionState.StartWithTargetValue.OnCall(targetValue => Start(targetValue));
+        controlFunctionState.Stop.OnCall(Stop);
     }
 
-    private void RunStep07()
+    public void Run()
     {
         // the controller is off until a client starts it
-        lock (_deviceLock)
-        {
-            _temperatureControllerIsOn = false;
-        }
-        PublishTemperatureControllerState(Stopped);
+        device.TemperatureControllerIsOn = false;
+        PublishState(Stopped);
         Log.Information("Step 7: initialized state machine to \"Stopped\"");
     }
 
     // callback functions associated to OPC UA method calls
-    private void StartTemperatureController(Variant? targetValue = null)
+    private void Start(Variant? targetValue = null)
     {
         double? targetTemperature = null;
         if (targetValue is { } value)
@@ -69,20 +73,20 @@ public partial class LuminescenceReaderNodeManager
             {
                 throw new ServiceResultException(StatusCodes.BadTypeMismatch);
             }
-            targetTemperature = ClampTargetTemperature(temperature);
+            targetTemperature = temperature;
         }
 
-        ChangeTemperatureControllerState(from: Stopped, to: Running);
+        ChangeState(from: Stopped, to: Running);
         if (targetTemperature is { } target)
         {
-            UpdateTargetTemperature(target);
+            device.SetTargetTemperature(target);
         }
         Log.Information("Step 7: changed state machine to Running");
     }
 
-    private void StopTemperatureController()
+    private void Stop()
     {
-        ChangeTemperatureControllerState(from: Running, to: Stopping);
+        ChangeState(from: Running, to: Stopping);
         Log.Information("Step 7: changed state machine to Stopping");
 
         // the device needs some time to stop: finish in the background, so the method call returns now
@@ -92,33 +96,33 @@ public partial class LuminescenceReaderNodeManager
     private async Task FinishStoppingAsync()
     {
         await Task.Delay(StoppingDuration);
-        ChangeTemperatureControllerState(from: Stopping, to: Stopped);
+        ChangeState(from: Stopping, to: Stopped);
         Log.Information("Step 7: changed state machine to Stopped");
     }
 
     // A state machine only allows the transitions of its type, such as Stopped to Running. When a
     // method is called in another state (like Stop while the controller is Stopped), the client
     // gets BadInvalidState.
-    private void ChangeTemperatureControllerState(FunctionalState from, FunctionalState to)
+    private void ChangeState(FunctionalState from, FunctionalState to)
     {
-        lock (_deviceLock)
+        lock (_stateLock)
         {
-            if (_temperatureControllerState != from)
+            if (_state != from)
             {
                 throw new ServiceResultException(StatusCodes.BadInvalidState);
             }
-            _temperatureControllerState = to;
+            _state = to;
 
             // third step: bind the internal state variable to the state machine's current state
-            _temperatureControllerIsOn = to == Running;
+            device.TemperatureControllerIsOn = to == Running;
         }
-        PublishTemperatureControllerState(to);
+        PublishState(to);
     }
 
-    private void PublishTemperatureControllerState(FunctionalState state)
+    private void PublishState(FunctionalState state)
     {
         _currentStateName?.SetValue(new LocalizedText(state.Name));
-        _currentStateId?.SetValue(ExpandedNodeId.ToNodeId(state.Id, SystemContext.NamespaceUris));
-        TemperatureControllerStateChanged?.Invoke(state.Name);
+        _currentStateId?.SetValue(ExpandedNodeId.ToNodeId(state.Id, nodeManager.SystemContext.NamespaceUris));
+        StateChanged?.Invoke(state.Name);
     }
 }

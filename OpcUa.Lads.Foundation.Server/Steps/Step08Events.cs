@@ -5,19 +5,22 @@ using Opc.Ua.LADS;
 using Opc.Ua.Server.Fluent;
 using Serilog;
 
-namespace OpcUa.Lads.Foundation.Server;
+namespace OpcUa.Lads.Foundation.Server.Steps;
 
-public partial class LuminescenceReaderNodeManager
+//---------------------------------------------------------------
+// Step 8: generate OPC UA events on selected state changes (use case: Audit trails)
+//---------------------------------------------------------------
+internal sealed class Step08Events(LuminescenceReaderNodeManager nodeManager, 
+    LuminescenceReaderSimulation device, Step07StateMachine stateMachine) : IWorkshopStep
 {
-    //---------------------------------------------------------------
-    // Step 8: generate OPC UA events on selected state changes (use case: Audit trails)
-    //---------------------------------------------------------------
     // messages of the events to raise on the temperature controller
-    private readonly Channel<string> _temperatureControllerEvents = Channel.CreateUnbounded<string>();
+    private readonly Channel<string> _events = Channel.CreateUnbounded<string>();
 
     private string _temperatureControllerName = "TemperatureController";
 
-    private void ConfigureStep08(ILuminescenceReaderNodeManagerBuilder builder)
+    public int Number => 8;
+
+    public void Configure(ILuminescenceReaderNodeManagerBuilder builder)
     {
         _temperatureControllerName = builder.LuminescenceReaderDevice.FunctionalUnitSet.LuminescenceReaderUnit
             .FunctionSet.TemperatureController.Node.DisplayName.Text ?? _temperatureControllerName;
@@ -25,10 +28,9 @@ public partial class LuminescenceReaderNodeManager
         // The temperature controller becomes an event source: the server reports every event
         // the function below returns. Like history, events are a server-wide service, so the
         // registration waits until the server is ready.
-        DeferPublishedAuthoringUntilReady(builder, (published, _) =>
+        nodeManager.ConfigureWhenServerIsReady(builder, readyBuilder =>
         {
-            var typedBuilder = new LuminescenceReaderNodeManagerTypedBuilder(published);
-            typedBuilder.LuminescenceReaderDevice.FunctionalUnitSet.LuminescenceReaderUnit
+            readyBuilder.LuminescenceReaderDevice.FunctionalUnitSet.LuminescenceReaderUnit
                 .FunctionSet.TemperatureController.Builder
                 .Publish<AnalogControlFunctionState, BaseEventState>(
                     (notifier, _, cancellationToken) => CreateEventsAsync(notifier, cancellationToken),
@@ -39,30 +41,29 @@ public partial class LuminescenceReaderNodeManager
                         // let clients receive the events through the Server object, as UaExpert does
                         RegisterAsRootNotifier = true,
                     });
-            return default;
         });
     }
 
-    private void RunStep08()
+    public void Run()
     {
         // raise event whenever the state of the temperature-controller state machine has changed
-        TemperatureControllerStateChanged += state =>
+        stateMachine.StateChanged += state =>
         {
-            RaiseTemperatureControllerEvent($"{_temperatureControllerName} state changed to \"{state}\".");
+            RaiseEvent($"{_temperatureControllerName} state changed to \"{state}\".");
             Log.Information("Step 8: raised state-changed event");
         };
 
         // raise event whenever the target-value of the temperature-controller has changed
-        TargetTemperatureChanged += value =>
+        device.TargetTemperatureChanged += value =>
         {
-            RaiseTemperatureControllerEvent($"{_temperatureControllerName} value changed to \"{value}\".");
+            RaiseEvent($"{_temperatureControllerName} value changed to \"{value}\".");
             Log.Information("Step 8: raised value-changed event");
         };
     }
 
-    private void RaiseTemperatureControllerEvent(string message)
+    private void RaiseEvent(string message)
     {
-        _temperatureControllerEvents.Writer.TryWrite(message);
+        _events.Writer.TryWrite(message);
     }
 
     // Turn the messages into events. We use the most basic OPC UA event type, BaseEventType
@@ -71,7 +72,7 @@ public partial class LuminescenceReaderNodeManager
     private async IAsyncEnumerable<BaseEventState> CreateEventsAsync(AnalogControlFunctionState notifier,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        await foreach (var message in _temperatureControllerEvents.Reader.ReadAllAsync(cancellationToken))
+        await foreach (var message in _events.Reader.ReadAllAsync(cancellationToken))
         {
             var baseEvent = new BaseEventState(notifier);
             baseEvent.Message = PropertyState<LocalizedText>.With<VariantBuilder>(baseEvent, new LocalizedText(message));

@@ -30,7 +30,7 @@ dotnet run --project OpcUa.Lads.Foundation.Server -- --step 1
 
 ## Workshop steps
 
-Steps 0 and 1 are in `Program.cs`. The other steps work with the LuminescenceReader device and each has its own file, `LuminescenceReaderNodeManager.StepNN.*.cs`, as a part of [`LuminescenceReaderNodeManager`](OpcUa.Lads.Foundation.Server/LuminescenceReaderNodeManager.cs) (IDEs show these files nested under it). Steps that attach code to the device (value updates, write and method handlers, history, events) register it while the server builds its address space, through the typed builder the source generator creates from the nodeset. Everything else runs in workshop order once the server is ready.
+Steps 0 and 1 are in `Program.cs`. Each later step is a class in [`Steps`](OpcUa.Lads.Foundation.Server/Steps), such as `Step04UpdateValues`. The steps share a simulated device, [`LuminescenceReaderSimulation`](OpcUa.Lads.Foundation.Server/LuminescenceReaderSimulation.cs), which holds the workshop's internal variables (target and current temperature, whether the controller is on), and [`LuminescenceReaderNodeManager`](OpcUa.Lads.Foundation.Server/LuminescenceReaderNodeManager.cs) runs them in order. Steps that attach code to the device (value updates, write and method handlers, history, events) register it while the server builds its address space, through the typed builder the source generator creates from the nodeset. Everything else runs in workshop order once the server is ready.
 
 | Step | Topic | Status |
 | --- | --- | --- |
