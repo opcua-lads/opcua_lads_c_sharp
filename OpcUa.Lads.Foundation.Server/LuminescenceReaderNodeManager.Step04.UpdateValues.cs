@@ -14,8 +14,10 @@ public partial class LuminescenceReaderNodeManager
     
     // temperature controller
     private const double Damping = 0.8;
+    private const double AmbientTemperature = 25.0;
     private double _targetTemperature = 37.0;
-    private double _currentTemperature = 25.0;
+    private double _currentTemperature = AmbientTemperature;
+    private bool _temperatureControllerIsOn = true;
     
     // The server calls the value callbacks of the next steps from several threads at the same
     // time, so this lock guards the internal variables above.
@@ -26,6 +28,9 @@ public partial class LuminescenceReaderNodeManager
 
     // a handle to update the target value from code (the C# counterpart of setValueFromSource)
     private IValueUpdater<double>? _targetValue;
+
+    // raised when the target temperature changes (the C# counterpart of on("value_changed"))
+    private event Action<double>? TargetTemperatureChanged;
 
     private void ConfigureStep04(ILuminescenceReaderNodeManagerBuilder builder)
     {
@@ -61,10 +66,21 @@ public partial class LuminescenceReaderNodeManager
     {
         lock (_deviceLock)
         {
-            var temperature = _targetTemperature;
+            var temperature = _temperatureControllerIsOn ? _targetTemperature : AmbientTemperature;
             _currentTemperature = Damping * _currentTemperature + (1 - Damping) * temperature;
             return _currentTemperature + 0.2 * (Random.Shared.NextDouble() - 0.5);
         }
+    }
+
+    // keep a new target temperature and publish it to OPC UA readers and subscribers
+    private void UpdateTargetTemperature(double value)
+    {
+        lock (_deviceLock)
+        {
+            _targetTemperature = value;
+            _targetValue?.SetValue(value);
+        }
+        TargetTemperatureChanged?.Invoke(value);
     }
 
     // array of luminescence readings with some noise

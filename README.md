@@ -30,7 +30,7 @@ dotnet run --project OpcUa.Lads.Foundation.Server -- --step 1
 
 ## Workshop steps
 
-Steps 0 and 1 are in `Program.cs`. The other steps work with the LuminescenceReader device and each has its own file, `LuminescenceReaderNodeManager.StepNN.*.cs`, as a part of [`LuminescenceReaderNodeManager`](OpcUa.Lads.Foundation.Server/LuminescenceReaderNodeManager.cs) (IDEs show these files nested under it). Steps that attach code to the device (value updates, write and method handlers) register it while the server builds its address space, through the typed builder the source generator creates from the nodeset. Everything else runs in workshop order once the server is ready.
+Steps 0 and 1 are in `Program.cs`. The other steps work with the LuminescenceReader device and each has its own file, `LuminescenceReaderNodeManager.StepNN.*.cs`, as a part of [`LuminescenceReaderNodeManager`](OpcUa.Lads.Foundation.Server/LuminescenceReaderNodeManager.cs) (IDEs show these files nested under it). Steps that attach code to the device (value updates, write and method handlers, history, events) register it while the server builds its address space, through the typed builder the source generator creates from the nodeset. Everything else runs in workshop order once the server is ready.
 
 | Step | Topic | Status |
 | --- | --- | --- |
@@ -40,9 +40,9 @@ Steps 0 and 1 are in `Program.cs`. The other steps work with the LuminescenceRea
 | 3 | Access the device as a LuminescenceReader | Done |
 | 4 | Update variables from the device (temperature, luminescence) | Done |
 | 5 | React to variable writes (target temperature, with range check) | Done |
-| 6 | Value history | Planned |
-| 7 | State machines and their methods | Planned |
-| 8 | Events on state and value changes | Planned |
+| 6 | Value history (temperature) | Done |
+| 7 | State machines and their methods (temperature controller) | Done |
+| 8 | Events on state and value changes | Done |
 | 9 | Run programs and create results | Planned |
 | 10 | Cover state machine | Planned |
 | 11 | Waste pump (two-state control function) | Planned |

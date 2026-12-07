@@ -8,7 +8,7 @@ public static class Workshop
     /// <summary>
     /// The highest step this server implements
     /// </summary>
-    public const int LatestStep = 5;
+    public const int LatestStep = 8;
 
     /// <summary>
     /// The step to stop at, like <c>workshopStep</c> in lads-server.ts

@@ -1,3 +1,4 @@
+using Opc.Ua.Server;
 using Opc.Ua.Server.Fluent;
 
 namespace OpcUa.Lads.Foundation.Server;
@@ -27,7 +28,7 @@ namespace OpcUa.Lads.Foundation.Server;
 /// </list>
 /// </remarks>
 [NodeManager(NamespaceUri = "http://spectaris.de/LuminescenceReader/")]
-public partial class LuminescenceReaderNodeManager
+public partial class LuminescenceReaderNodeManager : INodeManagerReadinessNotification
 {
     partial void Configure(ILuminescenceReaderNodeManagerBuilder builder)
     {
@@ -36,6 +37,24 @@ public partial class LuminescenceReaderNodeManager
 
         if (Workshop.Step < 5) return;
         ConfigureStep05(builder);
+
+        if (Workshop.Step < 6) return;
+        ConfigureStep06(builder);
+
+        if (Workshop.Step < 7) return;
+        ConfigureStep07(builder);
+
+        if (Workshop.Step < 8) return;
+        ConfigureStep08(builder);
+    }
+
+    /// <summary>
+    /// Completes the registrations that need the running server (history and events, see
+    /// steps 6 and 8), before the startup steps run.
+    /// </summary>
+    ValueTask INodeManagerReadinessNotification.OnServerReadyAsync(CancellationToken cancellationToken)
+    {
+        return CompletePublishedConfigurationAsync(cancellationToken);
     }
 
     /// <summary>
@@ -59,5 +78,17 @@ public partial class LuminescenceReaderNodeManager
         // stop here if we only want to show step 4
         if (Workshop.Step < 5) return;
         RunStep05();
+
+        // stop here if we only want to show step 5
+        if (Workshop.Step < 6) return;
+        RunStep06();
+
+        // stop here if we only want to show step 6
+        if (Workshop.Step < 7) return;
+        RunStep07();
+
+        // stop here if we only want to show step 7
+        if (Workshop.Step < 8) return;
+        RunStep08();
     }
 }

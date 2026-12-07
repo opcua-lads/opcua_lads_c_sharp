@@ -36,17 +36,12 @@ public partial class LuminescenceReaderNodeManager
 
     private void SetTargetTemperature(double value)
     {
-        var range = _targetTemperatureRange;
-        if (range is not null && (value > range.High || value < range.Low))
+        var clampedValue = ClampTargetTemperature(value);
+        if (clampedValue != value)
         {
-            // value clamped to euRange
-            var clampedValue = value > range.High ? range.High : range.Low;
-            lock (_deviceLock)
-            {
-                _targetTemperature = clampedValue;
-                // publish the clamped value, so subscribers see it instead of the written one
-                _targetValue?.SetValue(clampedValue);
-            }
+            // value clamped to euRange: publish the clamped value, so subscribers see it
+            // instead of the written one
+            UpdateTargetTemperature(clampedValue);
             Log.Information("Step 5: Clamped set variable to {TargetTemperature}", clampedValue);
 
             // A write handler reports its status code by throwing it. GoodClamped is a Good status:
@@ -55,11 +50,14 @@ public partial class LuminescenceReaderNodeManager
         }
 
         // value within euRange
-        lock (_deviceLock)
-        {
-            _targetTemperature = value;
-            _targetValue?.SetValue(value);
-        }
+        UpdateTargetTemperature(value);
         Log.Information("Step 5: Set variable to {TargetTemperature} without clamping", value);
+    }
+
+    // limit a target temperature to the range declared in the nodeset
+    private double ClampTargetTemperature(double value)
+    {
+        var range = _targetTemperatureRange;
+        return range is null ? value : Math.Clamp(value, range.Low, range.High);
     }
 }
